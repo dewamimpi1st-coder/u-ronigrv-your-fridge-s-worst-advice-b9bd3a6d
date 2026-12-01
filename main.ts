@@ -9,7 +9,7 @@
  * the entry text is a constant below, guarded by a 1-280 character length
  * gate and verified by reading the file back after writing.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ENTRY =
@@ -40,9 +40,15 @@ if (ENTRY.includes("\n") || ENTRY.includes("\r")) {
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
 // Write as an explicit UTF-8 byte buffer so the file holds exactly the
-// entry's bytes — no added newline, no encoding surprise.
+// entry's bytes — no added newline, no encoding surprise. Pin the mode to
+// 0644 explicitly: the default 0666 is masked by the caller's umask (e.g.
+// 0007 yields 0660), so without this the file mode depends on the
+// environment the entry runs in. The mode passed to writeFileSync is
+// itself still masked by umask, so chmod it afterwards — chmod is not
+// affected by umask and guarantees 0644.
 const entryBytes = Buffer.from(ENTRY, "utf8");
-writeFileSync(OUTPUT_FILE, entryBytes);
+writeFileSync(OUTPUT_FILE, entryBytes, { mode: 0o644 });
+chmodSync(OUTPUT_FILE, 0o644);
 
 const readBackBytes = readFileSync(OUTPUT_FILE);
 if (!readBackBytes.equals(entryBytes)) {
